@@ -56,6 +56,7 @@ use filter::PktMonFilter;
 use legacy::{EtlConsumer, LegacyBackend};
 use log::{debug, info};
 use realtime::RealTimeBackend;
+pub use realtime::{CaptureStats, MAX_TRUNCATION_SIZE, PATCHED_MAX_TRUNCATION_SIZE, RealTimeOptions};
 use std::{
     fmt::Debug,
     io,
@@ -255,15 +256,31 @@ impl Debug for Capture {
 impl Capture {
     /// Create a new capture instance.
     pub fn new() -> io::Result<Self> {
+        Self::with_options(RealTimeOptions::default())
+    }
+
+    /// Create a new capture instance, setting up the real-time stream with
+    /// `options`. They don't apply to the legacy backend, used before Windows 11.
+    pub fn with_options(options: RealTimeOptions) -> io::Result<Self> {
         // Try to use the RealTimeBackend first (Windows 11+)
         // Fall back to LegacyBackend if RealTimeBackend is not available
-        let backend = match RealTimeBackend::new() {
+        let backend = match RealTimeBackend::new(options) {
             Ok(backend) => DispatchCaptureBackend::RealTime(backend),
             Err(_) => DispatchCaptureBackend::Legacy(LegacyBackend::new()?),
         };
 
         Ok(Self {
             backend,
+            running: false,
+        })
+    }
+
+    /// Create a new capture instance on the legacy backend, which logs packets
+    /// through ETW rather than the real-time stream, even where the real-time
+    /// stream is available.
+    pub fn legacy() -> io::Result<Self> {
+        Ok(Self {
+            backend: DispatchCaptureBackend::Legacy(LegacyBackend::new()?),
             running: false,
         })
     }
@@ -318,6 +335,15 @@ impl Capture {
         drop(self);
 
         Ok(())
+    }
+
+    /// What the capture reported losing so far. The real-time stream and the
+    /// legacy backend's ETW session each fill in their own fields.
+    pub fn stats(&self) -> CaptureStats {
+        match &self.backend {
+            DispatchCaptureBackend::RealTime(backend) => backend.stats(),
+            DispatchCaptureBackend::Legacy(backend) => backend.stats(),
+        }
     }
 
     /// Add a filter to the capture.

@@ -58,6 +58,21 @@ impl LegacyBackend {
     }
 }
 
+impl LegacyBackend {
+    /// What the ETW session lost so far, as [`crate::CaptureStats`].
+    pub fn stats(&self) -> crate::CaptureStats {
+        let (events_lost, buffers_lost) = self.etw.losses().unwrap_or_else(|e| {
+            log::warn!("Couldn't query the ETW session: {e}");
+            (0, 0)
+        });
+        crate::CaptureStats {
+            events_lost,
+            buffers_lost,
+            ..Default::default()
+        }
+    }
+}
+
 impl CaptureBackend for LegacyBackend {
     /// Start the capture.
     ///

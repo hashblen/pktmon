@@ -20,7 +20,7 @@ use windows::{
         System::Diagnostics::Etw::{
             CONTROLTRACE_HANDLE, CloseTrace, ControlTraceA, EVENT_CONTROL_CODE_DISABLE_PROVIDER,
             EVENT_CONTROL_CODE_ENABLE_PROVIDER, EVENT_RECORD, EVENT_TRACE_CONTROL_FLUSH,
-            EVENT_TRACE_CONTROL_STOP, EVENT_TRACE_INDEPENDENT_SESSION_MODE, EVENT_TRACE_LOGFILEA,
+            EVENT_TRACE_CONTROL_QUERY, EVENT_TRACE_CONTROL_STOP, EVENT_TRACE_INDEPENDENT_SESSION_MODE, EVENT_TRACE_LOGFILEA,
             EVENT_TRACE_PROPERTIES, EVENT_TRACE_REAL_TIME_MODE, EnableTraceEx2, OpenTraceA,
             PROCESS_TRACE_MODE_EVENT_RECORD, PROCESS_TRACE_MODE_REAL_TIME, PROCESSTRACE_HANDLE,
             PROPERTY_DATA_DESCRIPTOR, ProcessTrace, StartTraceA, TRACE_LEVEL_INFORMATION,
@@ -180,6 +180,26 @@ impl EtwSession {
 
         self.trace_on = false;
         Ok(())
+    }
+
+    /// The events the session lost so far, and the real-time buffers it lost.
+    pub fn losses(&self) -> win::Result<(u32, u32)> {
+        let mut query = SessionProperties::default();
+        unsafe {
+            let error = ControlTraceA(
+                self.control_handle,
+                LOGGER_NAME,
+                &mut query.properties,
+                EVENT_TRACE_CONTROL_QUERY,
+            );
+            if error != NO_ERROR {
+                return Err(error.into());
+            }
+        }
+        Ok((
+            query.properties.EventsLost,
+            query.properties.RealTimeBuffersLost,
+        ))
     }
 
     pub fn close(&mut self) -> win::Result<()> {

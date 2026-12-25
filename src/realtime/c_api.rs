@@ -239,7 +239,7 @@ pub const PACKETMONITOR_API_VERSION: u32 = 0x00010000;
 #[derive(Debug)]
 #[allow(dead_code)]
 pub struct PacketMonitorApi {
-    module: HMODULE,
+    pub module: HMODULE,
 
     pub initialize: extern "stdcall" fn(
         api_version: u32,
